@@ -74,6 +74,16 @@
         { "value": "system", "label": "跟随系统" }
       ]
     },
+    {
+      "key": "ops_theme",
+      "type": "select",
+      "label": "运维模式主题",
+      "default": "classic",
+      "options": [
+        { "value": "classic", "label": "经典" },
+        { "value": "fui", "label": "科幻 HUD" }
+      ]
+    },
     { "key": "motion", "type": "boolean", "label": "启用轻量动效", "default": true },
     { "type": "title", "label": "信息显示" },
     { "key": "show_summary", "type": "boolean", "label": "显示汇总", "default": true },

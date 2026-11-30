@@ -9,6 +9,7 @@ import landAtlas from 'world-atlas/land-110m.json'
 import { flagUrl } from '../domain/flags'
 import { countryName } from '../domain/format'
 import type { CountryMarker } from '../domain/ops'
+import { createPlanet, fuiFps, glRatio, type Planet } from '../domain/globe-gl'
 
 /**
  * The ops wall's globe: Natural Earth countries (world-atlas, 1:110m) drawn on a canvas in orthographic
@@ -17,12 +18,18 @@ import type { CountryMarker } from '../domain/ops'
  * most 30 frames a second (60 while dragged) and stops while the page is hidden; with motion off the globe stays
  * still and jumps.
  */
-const props = defineProps<{
-  markers: CountryMarker[]
-  /** Where to look: `key` changes with what is shown, so the reticle and card replay their entrance. */
-  target: { key: string; code: string; at: readonly [number, number] } | null
-  stale: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    markers: CountryMarker[]
+    /** Where to look: `key` changes with what is shown, so the reticle and card replay their entrance. */
+    target: { key: string; code: string; at: readonly [number, number] } | null
+    stale: boolean
+    /** `fui`: the HUD theme's lit planet under the borders, at the display's own frame rate. */
+    skin?: 'classic' | 'fui'
+    touring?: boolean
+  }>(),
+  { skin: 'classic', touring: false },
+)
 const emit = defineEmits<{ pick: [code: string]; grab: []; blank: [] }>()
 
 const countries = (
@@ -55,12 +62,16 @@ const graticule: MultiLineString = {
 }
 const TILT = -18,
   SPIN = 4, // degrees a second
+  // The HUD planet opens spinning fast and slows to the idle turn: degrees a second at the start, and how long.
+  INTRO_SPEED = 300,
+  INTRO_MS = 3200,
   // How close the globe comes to a shown place, and how far it backs off mid-flight between two far places.
   ZOOM = 1.7,
   DIP = 0.35
 
 const box = ref<HTMLElement | null>(null),
   canvas = ref<HTMLCanvasElement | null>(null),
+  planetCanvas = ref<HTMLCanvasElement | null>(null),
   layer = ref<HTMLElement | null>(null)
 const size = ref({ width: 0, height: 0 })
 let rotation: [number, number] = [-110, TILT]
@@ -78,10 +89,25 @@ let frame = 0,
   looping = false,
   last = 0,
   observer: ResizeObserver | undefined
+// The HUD planet, when WebGL is there; without it the HUD theme draws the flat globe like the classic one.
+let planet: Planet | null = null,
+  lastInput = 0
+const born = performance.now()
+const fui = computed(() => props.skin === 'fui')
+const onInput = () => (lastInput = performance.now())
+// The classic globe is as tall as the stage and runs off its left edge; the HUD planet sits whole in the middle.
+const base = () =>
+  fui.value ? Math.min(size.value.height * 0.38, size.value.width * 0.44) : size.value.height * 0.52
 
 const still = () =>
   document.documentElement.dataset.motion === 'false' ||
   matchMedia('(prefers-reduced-motion: reduce)').matches
+// Set once the HUD planet is on screen (its photos are in, or the flat globe stands in for it): `data-planet`.
+const shown = ref(false)
+// The opening spin starts when the planet first shows (the photos may take a moment); a drag ends it early.
+// Until it has run, the reticle and card stay hidden (`intro`), so they never show before the spin.
+const intro = ref(props.skin === 'fui' && !still()),
+  introStart = { at: 0 }
 // Countries holding nodes are lit; worked out once per change of markers, not per frame.
 const lit = computed(() => {
   const points = props.markers.map((m) => m.at as [number, number])
@@ -90,6 +116,7 @@ const lit = computed(() => {
 })
 
 function draw() {
+  if (fui.value && !shown.value && (!planet || planet.ready)) shown.value = true
   const el = canvas.value,
     ctx = el?.getContext('2d')
   const { width, height } = size.value
@@ -99,12 +126,32 @@ function draw() {
   if (el.height !== Math.round(height * ratio)) el.height = Math.round(height * ratio)
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   ctx.clearRect(0, 0, width, height)
-  // As tall as the stage, so it fills the screen and runs off its left edge, behind the status column.
-  const radius = height * 0.52 * zoom,
+  const radius = base() * zoom,
     cx = width / 2,
     cy = height / 2
   const at = (rotate: [number, number, number]) =>
     geoOrthographic().scale(radius).translate([cx, cy]).rotate(rotate).clipAngle(90).precision(0)
+  if (planet) {
+    // The planet's canvas reaches out under the side panels (ops-fui.css), so a close-up is never cut at the
+    // middle column's edge; it is centred on the same point.
+    const outer = planetCanvas.value,
+      pw = outer?.clientWidth || width,
+      ph = outer?.clientHeight || height
+    planet.render({
+      width: pw,
+      height: ph,
+      ratio: glRatio(devicePixelRatio),
+      cx: cx + (pw - width) / 2,
+      cy: cy + (ph - height) / 2,
+      radius,
+      rotation,
+      time: (performance.now() - born) / 1000,
+    })
+    // The lit planet carries no lines of its own; only the markers sit over it.
+    const projection = at([rotation[0], rotation[1], 0])
+    place(projection)
+    return
+  }
   // The far side, seen through the glass: the antipode's view, mirrored.
   const back = at([rotation[0] + 180, -rotation[1], 0]).reflectX(true)
   const behind = geoPath(back, ctx)
@@ -173,9 +220,32 @@ function place(projection: ReturnType<typeof geoOrthographic>) {
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
 function tick(time: number) {
   frame = requestAnimationFrame(tick)
-  if (time - last < (drag ? 1000 / 60 : 1000 / 30) - 1) return
+  const fps = fui.value
+    ? fuiFps({ idleMs: time - lastInput, touring: props.touring, dragging: Boolean(drag) })
+    : drag
+      ? 60
+      : 30
+  // A frame early by a little still counts, so 60 a second does not fall to 30 on jitter.
+  if (time - last < 1000 / fps - 2) return
   const dt = last ? Math.min(0.1, (time - last) / 1000) : 0
   last = time
+  if (intro.value && !introStart.at && (!planet || planet.ready)) introStart.at = time
+  // Before the planet shows it already turns at full speed, out of sight.
+  const opening = introStart.at ? Math.min(1, (time - introStart.at) / INTRO_MS) : 0
+  if (intro.value && opening < 1 && !drag) {
+    // Fast at first, easing out into the idle turn; a tour stop waits until the spin is over.
+    const speed = SPIN + (INTRO_SPEED - SPIN) * (1 - opening) ** 3
+    rotation = [rotation[0] + speed * dt, rotation[1] + (TILT - rotation[1]) * dt]
+    if (flight) flight = { ...flight, from: rotation, start: time, zoom }
+    else if (props.target) zoom += (1 - zoom) * (1 - Math.exp(-4 * dt))
+    draw()
+    return
+  }
+  if (intro.value) {
+    intro.value = false
+    // The shown place is flown to once the spin has settled.
+    if (props.target && !flight) flyTo(props.target.at, time)
+  }
   if (flight) {
     const k = Math.min(1, (time - flight.start) / 1600)
     const [lon, lat] = geoInterpolate(
@@ -212,7 +282,7 @@ const turned = (r: [number, number], dLon: number, dLat: number): [number, numbe
   Math.max(-85, Math.min(85, r[1] + dLat)),
 ]
 // Degrees per pixel at the globe's centre.
-const perPixel = () => 180 / (Math.PI * Math.max(1, size.value.height * 0.52 * zoom))
+const perPixel = () => 180 / (Math.PI * Math.max(1, base() * zoom))
 function grab(e: PointerEvent) {
   if (e.button !== 0) return
   // No text selection or image drag starts under a globe drag.
@@ -220,6 +290,7 @@ function grab(e: PointerEvent) {
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }
   press = { x: e.clientX, y: e.clientY, t: drag.t }
   flight = null
+  intro.value = false
   fling = [0, 0]
   canvas.value?.setPointerCapture?.(e.pointerId)
   emit('grab')
@@ -268,6 +339,16 @@ const onVisible = () => {
 }
 
 // A target turns the globe so the place sits a little above the middle; with motion off it jumps there.
+// The rotation that puts a place a little above the middle.
+const aim = (at: readonly [number, number]): [number, number] => [
+  -at[0],
+  Math.max(-60, Math.min(60, -at[1] + 8)),
+]
+function flyTo(at: readonly [number, number], start = performance.now()) {
+  const to = aim(at)
+  const far = geoDistance([-rotation[0], -rotation[1]], [-to[0], -to[1]]) / (Math.PI / 2)
+  flight = { from: rotation, to, start, zoom, dip: DIP * Math.min(1, far) }
+}
 watch(
   () => props.target && `${props.target.at[0]},${props.target.at[1]}`,
   () => {
@@ -279,15 +360,11 @@ watch(
       }
       return
     }
-    const to: [number, number] = [-t.at[0], Math.max(-60, Math.min(60, -t.at[1] + 8))]
     if (still()) {
-      rotation = to
+      rotation = aim(t.at)
       zoom = ZOOM
       void nextTick(draw)
-    } else {
-      const far = geoDistance([-rotation[0], -rotation[1]], [-to[0], -to[1]]) / (Math.PI / 2)
-      flight = { from: rotation, to, start: performance.now(), zoom, dip: DIP * Math.min(1, far) }
-    }
+    } else flyTo(t.at)
   },
   { immediate: true },
 )
@@ -297,6 +374,12 @@ watch(
 )
 
 onMounted(() => {
+  if (fui.value && planetCanvas.value) planet = createPlanet(planetCanvas.value)
+  if (fui.value) {
+    window.addEventListener('pointermove', onInput, { passive: true })
+    window.addEventListener('pointerdown', onInput, { passive: true })
+    lastInput = performance.now()
+  }
   observer = new ResizeObserver(([entry]) => {
     if (!entry) return
     size.value = { width: entry.contentRect.width, height: entry.contentRect.height }
@@ -314,6 +397,10 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(pending)
   observer?.disconnect()
   document.removeEventListener('visibilitychange', onVisible)
+  window.removeEventListener('pointermove', onInput)
+  window.removeEventListener('pointerdown', onInput)
+  planet?.dispose()
+  planet = null
 })
 
 const ring = (m: CountryMarker) => {
@@ -325,7 +412,15 @@ const label = (m: CountryMarker) =>
   `${countryName(m.code)} · ${m.total} 台${m.off ? ` · ${m.off} 台离线` : ''}${m.warn ? ` · ${m.warn} 台有异常` : ''}`
 </script>
 <template>
-  <div ref="box" class="ops-globe">
+  <div
+    ref="box"
+    class="ops-globe"
+    :data-skin="skin"
+    :data-next="fui ? (target ? 'card' : 'none') : undefined"
+    :data-intro="intro || undefined"
+    :data-planet="shown || undefined"
+  >
+    <canvas v-if="fui" ref="planetCanvas" class="og-planet" aria-hidden="true" />
     <canvas
       ref="canvas"
       class="og-canvas"
@@ -351,20 +446,31 @@ const label = (m: CountryMarker) =>
       >
         <span class="og-dot" :style="{ background: ring(m) }"
           ><b>{{ m.total }}</b></span
-        ><img v-if="flagUrl(m.code)" class="og-flag" :src="flagUrl(m.code)" alt="" />
+        ><img v-if="flagUrl(m.code)" class="og-flag" :src="flagUrl(m.code)" alt="" /><span
+          v-if="fui"
+          class="og-name"
+          aria-hidden="true"
+          ><b>{{ countryName(m.code) }}</b
+          ><i>{{ m.total }} 台</i></span
+        >
       </button>
-      <div v-if="target" :key="target.key" class="og-hud" :data-at="JSON.stringify(target.at)">
-        <svg class="og-reticle" viewBox="0 0 132 132" fill="none" aria-hidden="true">
-          <g class="og-reticle-spin">
-            <circle class="og-reticle-dash" cx="66" cy="66" r="60" />
-            <path class="og-reticle-tick" d="M66 2v10M66 120v10M2 66h10M120 66h10" />
-          </g>
-          <circle class="og-reticle-inner" cx="66" cy="66" r="38" />
-          <path class="og-reticle-corner" d="M28 44V28h16M88 28h16v16M104 88v16H88M44 104H28V88" />
-        </svg>
-        <i class="og-lead" aria-hidden="true" />
-        <div class="og-card"><slot /></div>
-      </div>
+      <!-- The HUD theme scans the old card out before the next one comes in; the classic wall swaps at once.
+           During the HUD's opening spin there is no reticle or card yet: they lock on once it settles. -->
+      <Transition :name="fui ? 'fui-hud' : undefined" :css="fui" :mode="fui ? 'out-in' : undefined">
+        <div v-if="target && !intro" :key="target.key" class="og-hud" :data-at="JSON.stringify(target.at)">
+          <svg class="og-reticle" viewBox="0 0 132 132" fill="none" aria-hidden="true">
+            <g class="og-reticle-spin">
+              <circle class="og-reticle-dash" cx="66" cy="66" r="60" />
+              <path class="og-reticle-tick" d="M66 2v10M66 120v10M2 66h10M120 66h10" />
+            </g>
+            <circle class="og-reticle-inner" cx="66" cy="66" r="38" />
+            <path class="og-reticle-corner" d="M28 44V28h16M88 28h16v16M104 88v16H88M44 104H28V88" />
+          </svg>
+          <i class="og-lead" aria-hidden="true" />
+          <i v-if="fui" class="og-laser" aria-hidden="true" />
+          <div class="og-card"><slot /></div>
+        </div>
+      </Transition>
     </div>
   </div>
 </template>

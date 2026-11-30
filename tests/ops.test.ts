@@ -12,6 +12,7 @@ import {
   nodeAlerts,
   nodeCard,
   nodeStatus,
+  opsSkin,
   pastLoss,
   recentLoss,
   shouldReload,
@@ -417,5 +418,15 @@ describe('eventBadge and shouldReload', () => {
     expect(shouldReload(opened, at(4, 0))).toBe(true)
     expect(shouldReload(opened, at(4, 1))).toBe(false)
     expect(shouldReload(at(3, 30).getTime(), at(4, 0))).toBe(false)
+  })
+})
+
+describe('ops wall theme', () => {
+  it('follows the setting, and the theme gallery demo opens on the HUD theme', () => {
+    expect(opsSkin(parseConfig({}), 'status.example.com')).toBe('classic')
+    expect(opsSkin(parseConfig({ ops_theme: 'fui' }), 'status.example.com')).toBe('fui')
+    // The demo hub answers an empty config, so the setting cannot choose there.
+    expect(opsSkin(parseConfig({}), 'football-monitor.monitor-themes.pages.dev')).toBe('fui')
+    expect(opsSkin(parseConfig({}), 'monitor-themes.pages.dev')).toBe('fui')
   })
 })

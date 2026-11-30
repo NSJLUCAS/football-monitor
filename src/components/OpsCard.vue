@@ -4,9 +4,14 @@ import { ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import { flagUrl } from '../domain/flags'
 import { countryName } from '../domain/format'
 import type { CountryCard, NodeCard } from '../domain/ops'
+import FuiCorners from './FuiCorners.vue'
 
 /** The card beside the globe's reticle: one node in detail, or every node of a country to pick from. */
-defineProps<{ card: { kind: 'node'; data: NodeCard } | { kind: 'country'; data: CountryCard } }>()
+defineProps<{
+  card: { kind: 'node'; data: NodeCard } | { kind: 'country'; data: CountryCard }
+  /** The HUD theme: corner brackets on the card. */
+  hud?: boolean
+}>()
 const emit = defineEmits<{ close: []; node: [id: number]; country: [code: string] }>()
 </script>
 <template>
@@ -15,6 +20,7 @@ const emit = defineEmits<{ close: []; node: [id: number]; country: [code: string
     :data-online="card.kind === 'node' ? card.data.state === 'ONLINE' : undefined"
     aria-live="polite"
   >
+    <FuiCorners v-if="hud" />
     <button type="button" class="oc-close" aria-label="关闭" @click="emit('close')"><X :size="14" /></button>
     <template v-if="card.kind === 'node'">
       <p class="oc-kicker">

@@ -153,7 +153,8 @@ test('dashboard renders all six skins and fits desktop, tablet, mobile and 320px
   const closeUp = await sharp.newPage()
   closeUp.on('pageerror', (e) => errors.push(e.message))
   await serveSquad(closeUp)
-  await closeUp.goto('http://127.0.0.1:4173/')
+  // The new context has no base URL of its own: go to the same site the test page is on.
+  await closeUp.goto(new URL('/', page.url()).href)
   await expect(closeUp.locator('.player-card')).toHaveCount(10)
   await cardsSettled(closeUp)
   for (const id of skinIds) {
@@ -392,6 +393,79 @@ test('ops wall shows the fleet on a globe without the site header and tours what
   await page.getByRole('link', { name: '返回首页' }).click({ force: true })
   await expect(page.locator('.site-header')).toBeVisible()
   expect(errors).toEqual([])
+})
+test.describe('ops wall HUD theme', () => {
+  test('ops wall HUD theme shows the lit planet in the middle, locks on to a pick and stays smooth', async ({
+    playwright,
+  }, testInfo) => {
+    // The planet is WebGL: this test asks for the real graphics card, since the default software renderer only
+    // shows how fast this machine's CPU can paint, not how smooth the wall is.
+    const browser = await playwright.chromium.launch({
+      args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'],
+    })
+    const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+    const page = await context.newPage()
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await serveWall(page, 30)
+    await page.route('**/api/themes/football-monitor/config', (route) =>
+      route.fulfill({ json: { ops_theme: 'fui' } }),
+    )
+    await page.setViewportSize({ width: 1920, height: 1080 })
+    await page.goto('/ops')
+    await expect(page.locator('.ops-wall[data-skin="fui"]')).toBeVisible()
+    await expect(page.locator('.og-planet')).toBeVisible()
+    await expect(page.locator('.fui-frame')).toHaveCount(6)
+    // The same figures as the classic wall.
+    await expect(page.locator('.ops-counts [data-tone="off"] dd')).toHaveText('3')
+    await expect(page.locator('.ops-row')).toHaveCount(4)
+    // The whole planet sits between the two panels.
+    const centre = (await page.locator('.ops-centre').boundingBox())!,
+      left = (await page.locator('.ops-left').boundingBox())!,
+      right = (await page.locator('.ops-right').boundingBox())!
+    expect(centre.x).toBeGreaterThanOrEqual(left.x + left.width - 1)
+    expect(centre.x + centre.width).toBeLessThanOrEqual(right.x + 1)
+    // Smooth: a full display rate from the moment the planet shows, through its opening spin (the photos decode
+    // and upload before that, while nothing turns yet).
+    await expect(page.locator('.ops-globe[data-planet]')).toHaveCount(1)
+    const fps = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let n = 0
+          const start = performance.now()
+          const frame = (t: number) => {
+            n++
+            if (t - start < 3000) requestAnimationFrame(frame)
+            else resolve(n / 3)
+          }
+          requestAnimationFrame(frame)
+        }),
+    )
+    const renderer = await page.evaluate(() => {
+      const gl = document.createElement('canvas').getContext('webgl'),
+        info = gl?.getExtension('WEBGL_debug_renderer_info')
+      return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+    })
+    // Without a graphics card (a CI runner) the frame rate says nothing about the page, so it is noted, not judged.
+    if (/swiftshader|llvmpipe|software/i.test(renderer) || !renderer)
+      testInfo.annotations.push({
+        type: 'skip-fps',
+        description: `software renderer (${renderer}): ${fps} fps`,
+      })
+    else expect(fps).toBeGreaterThanOrEqual(50)
+    await page.locator('.ops-row').first().click()
+    await expect(page.locator('.ops-card')).toHaveCount(1)
+    await expect(page.locator('.og-laser')).toBeVisible()
+    await page.waitForTimeout(2000)
+    await page.screenshot({ path: `${shots}/ops-fui-1920.png` })
+    await page.setViewportSize({ width: 1366, height: 768 })
+    expect(await fitsScreen(page)).toBe(true)
+    // Closing folds the card away.
+    await page.locator('.oc-close').click()
+    await expect(page.locator('.ops-card')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await browser.close()
+  })
 })
 test('ops wall globe turns when dragged and stops the tour', async ({ page }) => {
   await serveWall(page, 30)

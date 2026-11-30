@@ -39,7 +39,11 @@ const troubled = {
   3: { metrics: metrics(95) },
 }
 
-async function mountOps(path = '/ops', patch: Record<number, Record<string, unknown>> = {}) {
+async function mountOps(
+  path = '/ops',
+  patch: Record<number, Record<string, unknown>> = {},
+  skin: 'classic' | 'fui' = 'classic',
+) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -55,6 +59,7 @@ async function mountOps(path = '/ops', patch: Record<number, Record<string, unkn
   store.loading = false
   store.updatedAt = Date.now()
   store.connection = 'live'
+  store.config = { ...store.config, ops_theme: skin }
   const loadPing = vi.spyOn(store, 'loadPing').mockResolvedValue()
   const wrapper = mount(OpsView, { global: { plugins: [router] } })
   await flushPromises()
@@ -78,6 +83,7 @@ beforeEach(() => {
 })
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  delete document.documentElement.dataset.motion
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -226,5 +232,52 @@ describe('ops wall', () => {
     await flushPromises()
     expect(count(wrapper, 'off')).toBe('1')
     delete document.documentElement.dataset.motion
+  })
+})
+
+describe('ops wall HUD theme', () => {
+  it('keeps the classic wall as it was', async () => {
+    const { wrapper } = await mountOps('/ops', troubled)
+    expect(wrapper.find('.ops-wall').attributes('data-skin')).toBe('classic')
+    expect(wrapper.find('.og-planet').exists()).toBe(false)
+    expect(wrapper.find('.og-name').exists()).toBe(false)
+    expect(wrapper.find('.og-laser').exists()).toBe(false)
+    expect(wrapper.find('.fui-stars').exists()).toBe(false)
+    expect(wrapper.find('.fui-crosshair').exists()).toBe(false)
+    expect(wrapper.find('.fui-frame').exists()).toBe(false)
+  })
+  it('puts the planet, named markers, the laser and the HUD frames on the wall', async () => {
+    // With motion off there is no opening spin, so the reticle and card are there at once.
+    document.documentElement.dataset.motion = 'false'
+    const { wrapper } = await mountOps('/ops', troubled, 'fui')
+    expect(wrapper.find('.ops-wall').attributes('data-skin')).toBe('fui')
+    expect(wrapper.find('.og-planet').exists()).toBe(true)
+    expect(wrapper.findAll('.og-marker .og-name b').map((n) => n.text())).toEqual(
+      expect.arrayContaining(['日本', '德国']),
+    )
+    expect(wrapper.find('.og-hud .og-laser').exists()).toBe(true)
+    expect(wrapper.find('.fui-stars').exists()).toBe(true)
+    expect(wrapper.find('.fui-crosshair').exists()).toBe(true)
+    expect(wrapper.findAll('.fui-frame').length).toBeGreaterThanOrEqual(4)
+    // The same figures and lists as the classic wall.
+    expect(issueNames(wrapper)).toEqual(['东京 B', '法兰克福 C'])
+  })
+  it('holds the reticle and card back while the planet spins up', async () => {
+    const { wrapper } = await mountOps('/ops', troubled, 'fui')
+    expect(wrapper.find('.ops-globe').attributes('data-intro')).toBe('true')
+    expect(wrapper.find('.og-hud').exists()).toBe(false)
+    // The rows are there all the same.
+    expect(issueNames(wrapper)).toEqual(['东京 B', '法兰克福 C'])
+  })
+  it('shows one card at a time however fast rows are picked', async () => {
+    document.documentElement.dataset.motion = 'false'
+    const { wrapper } = await mountOps('/ops', troubled, 'fui')
+    const rows = wrapper.findAll('.ops-row')
+    await rows[1]!.trigger('click')
+    await rows[0]!.trigger('click')
+    await rows[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.ops-card')).toHaveLength(1)
+    expect(wrapper.find('.oc-name').text()).toBe('法兰克福 C')
   })
 })

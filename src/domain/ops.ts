@@ -1,6 +1,7 @@
 import { shownProbes } from './carriers'
 import { bytes, percent } from './format'
 import { LOSS_ALERT, pointLoss } from './network'
+import { onPreviewHost } from './skins'
 import type { HistoryResponse, MonitorNode, NodeConfig, PingPoint, ThemeConfig } from './types'
 
 /** The ops wall (/ops): what needs attention, in what order, and how many tiles fit a screen. */
@@ -72,6 +73,10 @@ export type NodeStatus = 'ok' | 'warn' | 'off'
 /** Normal, needing attention, or offline: the three counts the wall leads with. */
 export const nodeStatus = (node: MonitorNode, alerts: NodeAlert[] = []): NodeStatus =>
   !node.online ? 'off' : alerts.length ? 'warn' : 'ok'
+/** The wall's look: the owner's setting; the theme gallery's demo, which has no settings to read, shows the HUD. */
+export const opsSkin = (config: ThemeConfig, host?: string): ThemeConfig['ops_theme'] =>
+  onPreviewHost(host) ? 'fui' : config.ops_theme
+
 export function statusCounts(nodes: MonitorNode[], alerts: Record<number, NodeAlert[]>) {
   const counts: Record<NodeStatus, number> = { ok: 0, warn: 0, off: 0 }
   for (const n of nodes) counts[nodeStatus(n, alerts[n.id])]++

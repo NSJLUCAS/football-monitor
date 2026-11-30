@@ -157,6 +157,8 @@ export interface GlobalConfig {
   card_size: 'standard' | 'large'
   card_view: CardView
   appearance: 'dark' | 'light' | 'system'
+  /** How the ops wall (/ops) looks: the original wireframe globe or the sci-fi HUD. */
+  ops_theme: 'classic' | 'fui'
   motion: boolean
   show_summary: boolean
   show_traffic: boolean

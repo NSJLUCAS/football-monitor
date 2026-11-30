@@ -1,0 +1,1418 @@
+/* Ops wall, sci-fi HUD theme (`ops_theme: fui`): everything here sits under .ops-wall[data-skin='fui'], so the
+   classic wall (ops.css) is untouched. Black sky, hairline frames with folded corners, a grey lit planet with a
+   red rim; dark red decorates, bright red only ever means trouble and blinks. Animations move only transform,
+   opacity, filter and clip-path; the site-wide motion switch and prefers-reduced-motion turn them all off. */
+.ops-wall[data-skin='fui'] {
+  --fui-bg: #050505;
+  --fui-line: rgba(255, 255, 255, 0.12);
+  --fui-line-strong: rgba(255, 255, 255, 0.28);
+  --fui-red: #8f1424;
+  --fui-red-line: #b3182b;
+  --fui-hot: #ff2b3a;
+  --fui-amber: #ffb02e;
+  --fui-time: #ff6a3d;
+  --fui-text: #e9e9ea;
+  --fui-dim: rgba(255, 255, 255, 0.5);
+  --fui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ops-ok: var(--fui-text);
+  --ops-warn: var(--fui-amber);
+  --ops-bad: var(--fui-hot);
+  position: relative;
+  background:
+    radial-gradient(ellipse 60% 70% at 40% 52%, rgba(143, 20, 36, 0.07), transparent 70%), var(--fui-bg);
+  color: var(--fui-text);
+  font-family: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+}
+.ops-wall[data-skin='fui']
+  :is(
+    .oc-state,
+    .oc-tag i,
+    .oc-metric strong,
+    .oc-latency em,
+    .ops-clock b,
+    .or-side em,
+    .ops-change time,
+    .ops-right .ops-label b
+  ) {
+  font-family: inherit;
+}
+.ops-wall[data-skin='fui'] > .ops-top,
+.ops-wall[data-skin='fui'] > .ops-stage,
+.ops-wall[data-skin='fui'] > .ops-banner,
+.ops-wall[data-skin='fui'] > .ops-empty {
+  position: relative;
+  z-index: 1;
+}
+/* The crosshair stands in for the mouse pointer. */
+@media (pointer: fine) {
+  .ops-wall[data-skin='fui'],
+  .ops-wall[data-skin='fui'] * {
+    cursor: none !important;
+  }
+}
+
+/* Sky */
+.fui-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fui-stars {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: fui-fade 1.6s ease-out backwards;
+}
+.fui-twinkle {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.15;
+  animation: fui-twinkle 5s ease-in-out infinite;
+}
+@keyframes fui-twinkle {
+  50% {
+    opacity: 0.85;
+    transform: scale(1.6);
+  }
+}
+@keyframes fui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Screen furniture: clasps at the top and bottom middle, folded corners. */
+.fui-screen {
+  position: absolute;
+  inset: 8px;
+  z-index: 3;
+  pointer-events: none;
+}
+.fui-clasp {
+  position: absolute;
+  left: 50%;
+  width: 160px;
+  height: 18px;
+  margin-left: -80px;
+  fill: none;
+  animation: fui-power 0.6s 0.1s backwards;
+}
+.fui-clasp[data-edge='top'] {
+  top: -8px;
+}
+.fui-clasp[data-edge='bottom'] {
+  bottom: -8px;
+}
+.fui-clasp-line {
+  stroke: var(--fui-line-strong);
+  stroke-width: 1;
+}
+.fui-clasp-mark {
+  fill: var(--fui-red-line);
+}
+.fui-screen > .fui-corner {
+  width: 18px;
+  height: 18px;
+}
+
+/* Frames: hairline box, folded corners, a dark red tick on top. They draw themselves in, one after another. */
+.ops-wall[data-skin='fui'] .fui-frame {
+  position: relative;
+  padding: 1.4vh 1vw;
+  background: rgba(6, 6, 7, 0.55);
+  animation: fui-power 0.5s calc(0.25s + var(--n, 0) * 0.08s) backwards;
+}
+.ops-wall[data-skin='fui'] .fui-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--fui-line);
+  pointer-events: none;
+  animation: fui-draw 0.6s calc(0.25s + var(--n, 0) * 0.08s) var(--fui-ease) backwards;
+}
+.ops-wall[data-skin='fui'] .fui-frame[data-accent]::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 18px;
+  width: 56px;
+  height: 2px;
+  background: var(--fui-red-line);
+  transform-origin: left;
+  pointer-events: none;
+  animation: fui-grow 0.5s calc(0.6s + var(--n, 0) * 0.08s) var(--fui-ease) backwards;
+}
+.fui-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  overflow: visible;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 1.2;
+  pointer-events: none;
+  transition: transform 0.18s var(--fui-ease);
+  animation: fui-corner-in 0.45s calc(0.2s + var(--n, 0) * 0.08s) var(--fui-ease) backwards;
+}
+.fui-corner[data-corner='tl'] {
+  top: -1px;
+  left: -1px;
+  --fui-turn: rotate(0deg);
+  --fui-out: translate(-2px, -2px);
+}
+.fui-corner[data-corner='tr'] {
+  top: -1px;
+  right: -1px;
+  --fui-turn: rotate(90deg);
+  --fui-out: translate(2px, -2px);
+}
+.fui-corner[data-corner='br'] {
+  right: -1px;
+  bottom: -1px;
+  --fui-turn: rotate(180deg);
+  --fui-out: translate(2px, 2px);
+}
+.fui-corner[data-corner='bl'] {
+  bottom: -1px;
+  left: -1px;
+  --fui-turn: rotate(270deg);
+  --fui-out: translate(-2px, 2px);
+}
+.fui-corner {
+  transform: var(--fui-turn);
+}
+.ops-wall[data-skin='fui'] :is(.fui-frame, .ops-card):hover > .fui-corner {
+  transform: var(--fui-out) var(--fui-turn);
+}
+@keyframes fui-corner-in {
+  from {
+    opacity: 0;
+    transform: scale(2.4) var(--fui-turn);
+  }
+}
+@keyframes fui-draw {
+  from {
+    clip-path: inset(0 100% 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes fui-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Power on: flickers like a tube catching, then holds. */
+@keyframes fui-power {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  30% {
+    opacity: 0.2;
+  }
+  46% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Header */
+.ops-wall[data-skin='fui'] .ops-top {
+  border-bottom: 0;
+  animation: fui-power 0.5s 0.15s backwards;
+}
+.ops-wall[data-skin='fui'] .ops-brand {
+  color: var(--fui-text);
+  letter-spacing: 0.22em;
+}
+.ops-wall[data-skin='fui'] .ops-brand b {
+  color: #fff;
+}
+.ops-wall[data-skin='fui'] .ops-brand small {
+  border: 1px solid var(--fui-red-line);
+  border-radius: 0;
+  color: var(--fui-text);
+  letter-spacing: 0.12em;
+}
+.ops-wall[data-skin='fui'] .ops-live {
+  color: var(--fui-dim);
+  letter-spacing: 0.06em;
+}
+.ops-wall[data-skin='fui'] .ops-pulse {
+  background: var(--fui-text);
+}
+.ops-wall[data-skin='fui'] .ops-pulse[data-online='false'] {
+  background: var(--fui-hot);
+}
+.ops-wall[data-skin='fui'] .ops-control {
+  position: relative;
+  border: 1px solid var(--fui-line-strong);
+  border-radius: 0;
+  background: rgba(6, 6, 7, 0.6);
+  color: var(--fui-dim);
+  transition:
+    opacity 0.4s,
+    transform 0.4s var(--fui-ease),
+    color 0.18s,
+    border-color 0.18s;
+}
+/* A dashed HUD ring turns one tick on hover. */
+.ops-wall[data-skin='fui'] .ops-control::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  opacity: 0;
+  transform: rotate(-45deg) scale(0.8);
+  transition:
+    opacity 0.2s,
+    transform 0.3s var(--fui-ease);
+  pointer-events: none;
+}
+.ops-wall[data-skin='fui'] .ops-control:hover,
+.ops-wall[data-skin='fui'] .ops-control:focus-visible {
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #fff;
+}
+.ops-wall[data-skin='fui'] .ops-control:hover::before {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+.ops-wall[data-skin='fui'] .ops-control:active {
+  transform: scale(0.94);
+}
+.ops-wall[data-skin='fui'][data-idle] .ops-control:not(:focus-visible) {
+  transform: translateY(-6px);
+}
+
+/* Out of date: scans down in, scans up out. */
+.ops-wall[data-skin='fui'] .ops-banner {
+  border: 1px solid var(--fui-hot);
+  border-radius: 0;
+  background: rgba(255, 43, 58, 0.08);
+  color: #ffd6d9;
+  letter-spacing: 0.04em;
+  animation: fui-soft-alarm 2s ease-in-out infinite;
+}
+.fui-banner-enter-active {
+  animation:
+    fui-scan-in 0.3s var(--fui-ease) both,
+    fui-soft-alarm 2s 0.3s ease-in-out infinite !important;
+}
+.fui-banner-leave-active {
+  animation: fui-scan-out 0.3s ease-in both !important;
+}
+@keyframes fui-soft-alarm {
+  50% {
+    opacity: 0.72;
+  }
+}
+@keyframes fui-scan-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+}
+@keyframes fui-scan-out {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+/* Left column */
+.ops-wall[data-skin='fui'] .ops-right {
+  border-left: 0;
+  background: linear-gradient(90deg, transparent, rgba(5, 5, 5, 0.7) 18%);
+}
+.ops-wall[data-skin='fui'] .ops-eyebrow {
+  color: var(--fui-red-line);
+  letter-spacing: 0.34em;
+}
+.ops-wall[data-skin='fui'] .ops-heading {
+  font-weight: 400;
+  letter-spacing: 0.24em;
+}
+.ops-wall[data-skin='fui'] .ops-counts {
+  margin-top: 2.4vh;
+}
+.ops-wall[data-skin='fui'] .ops-counts dd {
+  position: relative;
+  font-weight: 600;
+}
+.ops-wall[data-skin='fui'] .ops-counts dt {
+  color: var(--fui-dim);
+  letter-spacing: 0.2em;
+}
+.ops-wall[data-skin='fui'] .ops-counts [data-tone='ok'] dd {
+  color: var(--fui-text);
+}
+.ops-wall[data-skin='fui'] .ops-counts [data-tone='warn'] dd {
+  color: var(--fui-amber);
+  text-shadow: 0 0 22px rgba(255, 176, 46, 0.35);
+}
+.ops-wall[data-skin='fui'] .ops-counts [data-tone='off'] dd {
+  color: var(--fui-hot);
+  text-shadow: 0 0 26px rgba(255, 43, 58, 0.5);
+}
+.ops-wall[data-skin='fui'] .ops-counts [data-zero] dd {
+  color: rgba(255, 255, 255, 0.16);
+  text-shadow: none;
+}
+.ops-wall[data-skin='fui'] .ops-counts [data-tone='off']:not([data-zero]) dd {
+  animation: fui-alarm 1.2s ease-in-out infinite;
+}
+/* A changed figure flashes its box dark red; the two names let a second change restart it. */
+.ops-wall[data-skin='fui'] .ops-counts dd::after {
+  content: '';
+  position: absolute;
+  inset: -2px -8px;
+  background: var(--fui-red);
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.ops-wall[data-skin='fui'] .ops-counts dd[data-flip='0']::after {
+  animation: fui-flash-a 0.7s ease-out;
+}
+.ops-wall[data-skin='fui'] .ops-counts dd[data-flip='1']::after {
+  animation: fui-flash-b 0.7s ease-out;
+}
+@keyframes fui-flash-a {
+  12% {
+    opacity: 0.7;
+  }
+}
+@keyframes fui-flash-b {
+  12% {
+    opacity: 0.7;
+  }
+}
+@keyframes fui-alarm {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ops-wall[data-skin='fui'] .ops-score {
+  margin-top: 2vh;
+  color: var(--fui-dim);
+  letter-spacing: 0.08em;
+}
+.ops-wall[data-skin='fui'] .ops-score b {
+  color: #fff;
+  font-weight: 600;
+}
+.ops-wall[data-skin='fui'] .ops-label {
+  color: var(--fui-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+.ops-wall[data-skin='fui'] .ops-arrow-down {
+  color: var(--fui-red-line);
+}
+.ops-wall[data-skin='fui'] .ops-rates b {
+  font-weight: 600;
+}
+.ops-wall[data-skin='fui'] .ops-rate-lines {
+  border-bottom-color: var(--fui-line);
+}
+
+/* Globe: the whole planet in the middle column, between the two panels, as in a HUD; its card may reach over
+   the right rail, so the middle sits above the rails. */
+.ops-wall[data-skin='fui'] .ops-centre {
+  position: relative;
+  grid-row: 1;
+  grid-column: 2;
+  left: auto;
+  width: auto;
+  /* No stacking context of its own: the planet goes under the side panels, the markers and card over them. */
+  z-index: auto;
+}
+/* The planet's canvas runs out under both side panels, so a close-up is never cut at the column's edge. */
+.ops-wall[data-skin='fui'] .og-planet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -30vw;
+  z-index: 0;
+  /* A canvas does not stretch between left and right offsets; its width has to be given. */
+  width: calc(100% + 60vw);
+  height: 100%;
+  pointer-events: none;
+  animation: fui-planet-in 1.4s 0.1s var(--fui-ease) backwards;
+}
+.ops-wall[data-skin='fui'] .og-canvas {
+  position: relative;
+  z-index: 2;
+}
+.ops-wall[data-skin='fui'] .og-layer {
+  z-index: 3;
+}
+@keyframes fui-planet-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+/* Markers: a white ring with the count, its state in the figure and the wave; the name slides out on hover. */
+.ops-wall[data-skin='fui'] .og-marker {
+  --og-size: clamp(24px, 1.6vw, 44px);
+  animation: fui-power 0.5s 0.9s backwards;
+}
+.ops-wall[data-skin='fui'] .og-flag {
+  display: none;
+}
+.ops-wall[data-skin='fui'] .og-dot {
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(5, 5, 5, 0.6) !important;
+  transition: transform 0.25s var(--fui-ease);
+}
+.ops-wall[data-skin='fui'] .og-dot::before {
+  inset: 2px;
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  background: none;
+  transition: opacity 0.2s;
+}
+.ops-wall[data-skin='fui'] .og-dot::after {
+  inset: -5px;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.ops-wall[data-skin='fui'] .og-dot b {
+  font-weight: 600;
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='warn'] .og-dot {
+  border-color: var(--fui-amber);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='warn'] .og-dot b {
+  color: var(--fui-amber);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='off'] .og-dot {
+  border-color: var(--fui-hot);
+  box-shadow: 0 0 14px rgba(255, 43, 58, 0.55);
+  animation: fui-alarm 1.2s ease-in-out infinite;
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='off'] .og-dot b {
+  color: var(--fui-hot);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='off'] .og-dot::after {
+  border-color: var(--fui-hot);
+  border-width: 2px;
+  animation-duration: 1.2s;
+}
+.ops-wall[data-skin='fui'] .og-marker:hover .og-dot,
+.ops-wall[data-skin='fui'] .og-marker:focus-visible .og-dot {
+  transform: scale(1.25);
+}
+.ops-wall[data-skin='fui'] .og-marker:hover .og-dot::before,
+.ops-wall[data-skin='fui'] .og-marker:focus-visible .og-dot::before {
+  animation: og-turn 4s linear infinite;
+}
+.ops-wall[data-skin='fui'] .og-marker:active .og-dot {
+  transform: scale(1.05);
+  transition-duration: 0.12s;
+}
+.ops-wall[data-skin='fui'] .og-marker[data-focus] .og-dot {
+  animation: fui-flicker-on 0.4s steps(1);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-focus][data-state='off'] .og-dot {
+  animation:
+    fui-flicker-on 0.4s steps(1),
+    fui-alarm 1.2s 0.4s ease-in-out infinite;
+}
+.og-name {
+  position: absolute;
+  top: calc(var(--og-size) / 2);
+  left: calc(100% + 10px);
+  padding: 3px 7px;
+  border: 1px solid var(--fui-line-strong);
+  background: rgba(5, 5, 5, 0.8);
+  color: var(--fui-text);
+  font-size: clamp(11px, 0.6vw, 15px);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity 0.18s,
+    transform 0.22s var(--fui-ease);
+  pointer-events: none;
+}
+.og-marker:hover .og-name,
+.og-marker:focus-visible .og-name {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+@keyframes fui-flicker-on {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.3;
+  }
+  80% {
+    opacity: 1;
+  }
+}
+/* Reticle, lead and laser lock on; the card scans in after them. */
+.ops-wall[data-skin='fui'] .og-reticle {
+  animation: fui-lock 0.4s var(--fui-ease);
+}
+@keyframes fui-lock {
+  from {
+    opacity: 0;
+    transform: scale(1.8) rotate(-40deg);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+.ops-wall[data-skin='fui'] .og-reticle-dash,
+.ops-wall[data-skin='fui'] .og-reticle-tick {
+  stroke: var(--fui-red-line);
+}
+.ops-wall[data-skin='fui'] .og-reticle-corner {
+  stroke: rgba(255, 255, 255, 0.8);
+}
+.ops-wall[data-skin='fui'] .og-lead {
+  background: linear-gradient(90deg, var(--fui-red-line), rgba(179, 24, 43, 0.3));
+}
+.og-laser {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--og-reticle) * 0.95);
+  height: 2px;
+  margin-top: -1px;
+  background: linear-gradient(90deg, rgba(255, 106, 61, 0.95), rgba(179, 24, 43, 0.6) 55%, transparent);
+  box-shadow: 0 0 8px rgba(179, 24, 43, 0.8);
+  transform: rotate(-148deg) scaleX(1);
+  transform-origin: left center;
+  animation:
+    fui-laser 0.35s 0.12s var(--fui-ease) backwards,
+    fui-flicker-on 0.4s 0.12s steps(1) backwards;
+}
+@keyframes fui-laser {
+  from {
+    transform: rotate(-148deg) scaleX(0);
+  }
+}
+/* The card itself */
+.ops-wall[data-skin='fui'] .ops-card {
+  border: 0;
+  border-radius: 0;
+  background: rgba(6, 6, 7, 0.9);
+  box-shadow:
+    inset 0 0 0 1px var(--fui-line-strong),
+    0 18px 60px rgba(0, 0, 0, 0.6);
+  overflow: visible;
+  animation: fui-scan-in 0.34s 0.2s var(--fui-ease) backwards;
+}
+.ops-wall[data-skin='fui'] .ops-card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 18px;
+  width: 56px;
+  height: 2px;
+  border: 0;
+  background: var(--fui-red-line);
+}
+/* The scan line that runs down the card as it comes in. */
+.ops-wall[data-skin='fui'] .ops-card::after {
+  content: '';
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: linear-gradient(180deg, transparent 47%, rgba(255, 106, 61, 0.65) 50%, transparent 53%);
+  opacity: 0;
+  pointer-events: none;
+  animation: fui-scan-line 0.4s 0.2s ease-out;
+}
+@keyframes fui-scan-line {
+  0% {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(50%);
+  }
+}
+/* Moving on: the old card wipes away top to bottom. Closing: it folds into a line and goes. The HUD element
+   itself holds for as long, so Vue waits for its children. */
+.fui-hud-leave-active {
+  animation: fui-hold 0.24s;
+}
+@keyframes fui-hold {
+  to {
+    opacity: 1;
+  }
+}
+.fui-hud-leave-active .ops-card {
+  animation: fui-scan-out 0.22s ease-in both;
+}
+.ops-globe[data-next='none'] .fui-hud-leave-active .ops-card {
+  animation: fui-collapse 0.24s ease-in both;
+}
+.fui-hud-leave-active :is(.og-reticle, .og-lead, .og-laser) {
+  animation: fui-unlock 0.22s ease-in both;
+}
+@keyframes fui-collapse {
+  0% {
+    transform: scale(1, 1);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1, 0.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0, 0.02);
+  }
+}
+@keyframes fui-unlock {
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+.ops-wall[data-skin='fui'] .oc-close {
+  border-radius: 0;
+  transition:
+    transform 0.2s var(--fui-ease),
+    color 0.15s;
+}
+.ops-wall[data-skin='fui'] .oc-close:hover {
+  background: none;
+  transform: rotate(90deg);
+}
+.ops-wall[data-skin='fui'] .oc-kicker {
+  color: var(--fui-dim);
+  letter-spacing: 0.14em;
+}
+.ops-wall[data-skin='fui'] .oc-name {
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.ops-wall[data-skin='fui'] .oc-tag {
+  border: 1px solid var(--fui-hot);
+  border-radius: 0;
+  background: rgba(255, 43, 58, 0.12);
+  color: #ffd6d9;
+  font-weight: 500;
+}
+.ops-wall[data-skin='fui'] .oc-tag[data-tone='warn'] {
+  border-color: var(--fui-amber);
+  background: rgba(255, 176, 46, 0.1);
+  color: #ffe3b0;
+}
+.ops-wall[data-skin='fui'] .ops-card[data-online='false'] .oc-tag {
+  animation: fui-alarm 1.2s ease-in-out infinite;
+}
+.ops-wall[data-skin='fui'] :is(.oc-metrics, .oc-actions, .oc-list) {
+  border-color: var(--fui-line);
+}
+.ops-wall[data-skin='fui'] .oc-latency s {
+  background: var(--fui-text);
+}
+.ops-wall[data-skin='fui'] .oc-link {
+  position: relative;
+  transition: color 0.15s;
+}
+.ops-wall[data-skin='fui'] .oc-link::after,
+.ops-wall[data-skin='fui'] :is(.ops-row, .ops-change, .oc-row)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--fui-red-line);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.18s var(--fui-ease);
+  pointer-events: none;
+}
+.ops-wall[data-skin='fui'] :is(.oc-link, .ops-row, .ops-change, .oc-row):hover::after,
+.ops-wall[data-skin='fui'] :is(.oc-link, .ops-row, .ops-change, .oc-row):focus-visible::after,
+.ops-wall[data-skin='fui'] .ops-row[data-focus]::after {
+  transform: scaleX(1);
+}
+.ops-wall[data-skin='fui'] .oc-row {
+  position: relative;
+  border-bottom-color: var(--fui-line);
+  transition:
+    transform 0.12s,
+    filter 0.15s;
+}
+.ops-wall[data-skin='fui'] .oc-row:hover {
+  background: none;
+  filter: brightness(1.25);
+}
+.ops-wall[data-skin='fui'] .oc-row i {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.ops-wall[data-skin='fui'] .oc-row[data-status='off'] i {
+  animation: fui-alarm 1.2s ease-in-out infinite;
+}
+.ops-wall[data-skin='fui'] :is(.oc-row, .oc-link, .ops-row, .ops-change):active {
+  transform: scale(0.97);
+  filter: brightness(1.6);
+}
+
+/* Right rail */
+.ops-wall[data-skin='fui'] .ops-right {
+  gap: 1.2vh;
+}
+.ops-wall[data-skin='fui'] .ops-rail-section {
+  margin-top: 0;
+}
+.ops-wall[data-skin='fui'] .ops-clock {
+  border-bottom: 0;
+}
+.ops-wall[data-skin='fui'] .ops-clock b {
+  color: var(--fui-time);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.ops-wall[data-skin='fui'] .ops-clock span {
+  color: var(--fui-dim);
+}
+.ops-wall[data-skin='fui'] .ops-right .ops-label {
+  color: var(--fui-dim);
+  letter-spacing: 0.2em;
+}
+.ops-wall[data-skin='fui'] .ops-issues,
+.ops-wall[data-skin='fui'] .ops-changes {
+  position: relative;
+}
+.ops-wall[data-skin='fui'] .ops-row {
+  border-bottom-color: var(--fui-line);
+  transition:
+    transform 0.12s,
+    filter 0.15s,
+    background 0.3s;
+  animation: fui-row-in 0.45s calc(0.5s + var(--i, 0) * 0.04s) var(--fui-ease) backwards;
+}
+.ops-wall[data-skin='fui'] .ops-row::before {
+  width: 2px;
+  height: 46%;
+  border-radius: 0;
+}
+.ops-wall[data-skin='fui'] .ops-row:not([data-tone='warn'])::before {
+  animation: fui-alarm 1.2s ease-in-out infinite;
+}
+.ops-wall[data-skin='fui'] .ops-row:hover,
+.ops-wall[data-skin='fui'] .ops-row[data-focus] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 80%);
+}
+.ops-wall[data-skin='fui'] .ops-row:hover {
+  filter: brightness(1.15);
+}
+.ops-wall[data-skin='fui'] .ops-row:focus-visible,
+.ops-wall[data-skin='fui'] .ops-change:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.6);
+}
+.ops-wall[data-skin='fui'] .or-main b {
+  letter-spacing: 0.03em;
+}
+.ops-wall[data-skin='fui'] .ops-allok {
+  border-bottom-color: var(--fui-line);
+  color: var(--fui-text);
+  letter-spacing: 0.08em;
+}
+.ops-wall[data-skin='fui'] .ops-change {
+  position: relative;
+  transition:
+    transform 0.12s,
+    filter 0.15s,
+    color 0.15s;
+  animation: fui-row-in 0.45s calc(0.5s + var(--i, 0) * 0.04s) var(--fui-ease) backwards;
+}
+.ops-wall[data-skin='fui'] .ops-change:hover {
+  color: #fff;
+}
+.ops-wall[data-skin='fui'] .ops-change time {
+  color: var(--fui-time);
+  opacity: 0.85;
+}
+.ops-wall[data-skin='fui'] .ops-tag {
+  border: 1px solid var(--fui-hot);
+  border-radius: 0;
+  background: rgba(255, 43, 58, 0.12);
+  color: #ffd6d9;
+  font-weight: 500;
+}
+.ops-wall[data-skin='fui'] .ops-tag[data-tone='warn'] {
+  border-color: var(--fui-amber);
+  background: rgba(255, 176, 46, 0.1);
+  color: #ffe3b0;
+}
+.ops-wall[data-skin='fui'] .ops-tag[data-tone='neutral'] {
+  border-color: var(--fui-line-strong);
+  background: none;
+  color: var(--fui-text);
+}
+.ops-wall[data-skin='fui'] .ops-tag[data-tone='good'] {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+/* Rows: a row going away fades out of its place while the rest close up; a new one flickers in, each a beat
+   after the one above. */
+@keyframes fui-row-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  30% {
+    opacity: 0.85;
+  }
+  42% {
+    opacity: 0.2;
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fui-row-leave-active {
+  position: absolute !important;
+  left: 0;
+  right: 0;
+  animation: fui-row-out 0.3s calc(var(--i, 0) * 0.04s) ease-in both !important;
+}
+.fui-row-move {
+  transition: transform 0.35s var(--fui-ease) !important;
+}
+@keyframes fui-row-out {
+  to {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+.ops-wall[data-skin='fui'] .ops-more,
+.ops-wall[data-skin='fui'] .ops-quiet {
+  color: var(--fui-dim);
+}
+
+/* The tour switch: a white key with a red glow. Switching it powers it down and back up; while the tour runs, a
+   red line along its foot counts down to the next stop. */
+.ops-wall[data-skin='fui'] .ops-tour {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--fui-red-line);
+  border-radius: 0;
+  background: #f2f2f3;
+  color: #0b0b0c;
+  letter-spacing: 0.14em;
+  box-shadow:
+    0 0 16px rgba(179, 24, 43, 0.6),
+    inset 0 0 10px rgba(255, 43, 58, 0.45);
+  transition:
+    transform 0.12s,
+    filter 0.18s;
+  animation: fui-power 0.5s 0.8s backwards;
+}
+.ops-wall[data-skin='fui'] .ops-tour[aria-pressed='true'] {
+  background: rgba(6, 6, 7, 0.85);
+  color: var(--fui-text);
+  box-shadow: inset 0 0 0 1px var(--fui-red-line);
+}
+.ops-wall[data-skin='fui'] .ops-tour:hover {
+  filter: brightness(1.12);
+}
+.ops-wall[data-skin='fui'] .ops-tour:active {
+  transform: scale(0.97);
+}
+.ops-wall[data-skin='fui'] .ops-tour[data-flip='0'] {
+  animation: fui-reboot-a 0.7s steps(1, end);
+}
+.ops-wall[data-skin='fui'] .ops-tour[data-flip='1'] {
+  animation: fui-reboot-b 0.7s steps(1, end);
+}
+@keyframes fui-reboot-a {
+  0% {
+    filter: brightness(1.4);
+  }
+  20% {
+    filter: grayscale(1) brightness(0.55);
+  }
+  40% {
+    opacity: 0.35;
+    filter: grayscale(1) brightness(0.3);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.5);
+  }
+  70% {
+    filter: grayscale(0.6) brightness(0.7);
+  }
+  85% {
+    filter: brightness(1.2);
+  }
+}
+@keyframes fui-reboot-b {
+  0% {
+    filter: brightness(1.4);
+  }
+  20% {
+    filter: grayscale(1) brightness(0.55);
+  }
+  40% {
+    opacity: 0.35;
+    filter: grayscale(1) brightness(0.3);
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.5);
+  }
+  70% {
+    filter: grayscale(0.6) brightness(0.7);
+  }
+  85% {
+    filter: brightness(1.2);
+  }
+}
+.fui-tour-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--fui-red-line);
+  transform-origin: left;
+  animation: fui-tour 6s linear both;
+}
+@keyframes fui-tour {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.ops-wall[data-skin='fui'] .ops-note {
+  color: var(--fui-dim);
+  letter-spacing: 0.06em;
+}
+
+/* Crosshair */
+.fui-crosshair {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  will-change: transform;
+}
+.fui-crosshair[data-shown] {
+  opacity: 1;
+}
+.fui-crosshair svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  transition: transform 0.12s var(--fui-ease);
+}
+.fui-crosshair[data-pressed] svg {
+  transform: scale(0.82);
+}
+.fui-ch-cross {
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 1.2;
+}
+.fui-ch-box {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1;
+  transform-origin: 0 0;
+  transition:
+    transform 0.18s var(--fui-ease),
+    stroke 0.18s;
+}
+.fui-crosshair[data-hot] .fui-ch-box {
+  stroke: var(--fui-time);
+  transform: scale(1.4);
+}
+.fui-crosshair[data-grabbing] .fui-ch-box {
+  transform: scale(0.6);
+}
+.fui-ch-dot {
+  fill: var(--fui-time);
+}
+@media (pointer: coarse) {
+  .fui-crosshair {
+    display: none;
+  }
+}
+.ops-wall[data-skin='fui'] .ops-centre .ops-note {
+  left: 0;
+  right: 0;
+}
+
+/* Markers as in the reference: a white double ring around a small dot. The dot carries the state (white
+   normal, amber trouble, bright red offline); the count is in the name tag. */
+.ops-wall[data-skin='fui'] .og-marker {
+  --og-size: clamp(22px, 1.35vw, 36px);
+}
+.ops-wall[data-skin='fui'] .og-dot {
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  background: rgba(5, 5, 5, 0.35) !important;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.6);
+}
+.ops-wall[data-skin='fui'] .og-dot b {
+  display: none;
+}
+.ops-wall[data-skin='fui'] .og-dot::before {
+  inset: 32%;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+}
+.ops-wall[data-skin='fui'] .og-dot::after {
+  inset: -5px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='warn'] .og-dot {
+  border-color: rgba(255, 255, 255, 0.92);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='warn'] .og-dot::before {
+  background: var(--fui-amber);
+  box-shadow: 0 0 8px var(--fui-amber);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='off'] .og-dot {
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 14px rgba(255, 43, 58, 0.6);
+}
+.ops-wall[data-skin='fui'] .og-marker[data-state='off'] .og-dot::before {
+  background: var(--fui-hot);
+  box-shadow: 0 0 10px var(--fui-hot);
+}
+.ops-wall[data-skin='fui'] .og-marker:hover .og-dot::before,
+.ops-wall[data-skin='fui'] .og-marker:focus-visible .og-dot::before {
+  animation: none;
+}
+.ops-wall[data-skin='fui'] .og-marker:hover .og-dot::after,
+.ops-wall[data-skin='fui'] .og-marker:focus-visible .og-dot::after {
+  border-style: dashed;
+  animation: og-turn 4s linear infinite;
+}
+.og-name b {
+  font-weight: 500;
+}
+.og-name i {
+  margin-left: 8px;
+  color: var(--fui-time);
+  font-style: normal;
+}
+
+/* Left column, HUD theme: a view line, then three equal cards with a faint inner grid, as in the reference. */
+.ops-wall[data-skin='fui'] .fui-left {
+  gap: 1.6vh;
+  padding: 2.4vh 1.2vw 2.6vh 1.6vw;
+}
+.fui-view {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 0.4vh;
+  font-size: clamp(13px, 0.85vw, 22px);
+  animation: fui-power 0.5s 0.2s backwards;
+}
+.fui-view span,
+.fui-view b {
+  padding-bottom: 5px;
+  border-bottom: 2px solid #5a0d18;
+}
+.fui-view span {
+  color: var(--fui-text);
+}
+.fui-view b {
+  border-bottom-color: var(--fui-hot);
+  color: #fff;
+  font-weight: 500;
+}
+.ops-wall[data-skin='fui'] .fui-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 1.8vh 1.1vw 1.6vh;
+  background-color: rgba(6, 6, 7, 0.6);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 25% 33.34%;
+  background-position: -1px -1px;
+}
+.fui-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fui-card-head h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(15px, 1vw, 26px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.fui-card-head span {
+  overflow: hidden;
+  color: var(--fui-dim);
+  font-size: clamp(11px, 0.68vw, 17px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A line set off by small corner marks, like the quoted line on the reference cards. */
+.fui-quote {
+  position: relative;
+  align-self: flex-start;
+  margin: auto 0 0 0.6vw;
+  padding: 0.35em 0.7em;
+  color: var(--fui-text);
+  font-size: clamp(12px, 0.78vw, 20px);
+}
+.fui-quote::before,
+.fui-quote::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+.fui-quote::before {
+  top: 0;
+  left: 0;
+  border-width: 1px 0 0 1px;
+}
+.fui-quote::after {
+  right: 0;
+  bottom: 0;
+  border-width: 0 1px 1px 0;
+}
+.fui-quote b {
+  margin-left: 6px;
+  color: #fff;
+  font-weight: 600;
+}
+/* Status figures in hexagon badges: the outline in the state's colour, the inside dark; a change lights it. */
+.ops-wall[data-skin='fui'] .fui-left .ops-counts {
+  flex-direction: row;
+  justify-content: space-around;
+  gap: 0;
+  margin: auto 0 0;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts > div {
+  flex-direction: column-reverse;
+  gap: 0.8vh;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 3vw, 80px);
+  aspect-ratio: 1 / 1.12;
+  min-width: 0;
+  font-size: clamp(16px, 1.15vw, 30px);
+  text-shadow: none;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd > * {
+  position: relative;
+  z-index: 1;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd::before,
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd::after {
+  content: '';
+  position: absolute;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  mix-blend-mode: normal;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd::before {
+  inset: 0;
+  background: rgba(255, 255, 255, 0.75);
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd::after {
+  inset: 1.5px;
+  background: #070707;
+  opacity: 1;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts [data-tone='warn'] dd::before {
+  background: var(--fui-amber);
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts [data-tone='off'] dd::before {
+  background: var(--fui-hot);
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts [data-zero] dd::before {
+  background: rgba(255, 255, 255, 0.2);
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd[data-flip='0']::after {
+  animation: fui-dim-a 0.7s ease-out;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dd[data-flip='1']::after {
+  animation: fui-dim-b 0.7s ease-out;
+}
+@keyframes fui-dim-a {
+  12% {
+    opacity: 0.35;
+  }
+}
+@keyframes fui-dim-b {
+  12% {
+    opacity: 0.35;
+  }
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-counts dt {
+  font-size: clamp(11px, 0.66vw, 17px);
+  letter-spacing: 0.12em;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-traffic {
+  margin-top: 0;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-rates {
+  margin-top: 1.4vh;
+}
+.ops-wall[data-skin='fui'] .fui-left .ops-rate-lines {
+  flex: 1;
+  min-height: 3vh;
+  height: auto;
+  margin-top: 1vh;
+}
+/* Regions: flag, name, count and a share line; a row turns the globe there. The rows share the card's remaining
+   height evenly, so the list always ends inside the frame whatever the screen. */
+.fui-region-list {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(0, 1fr);
+  min-height: 0;
+  margin-top: 1vh;
+  overflow: hidden;
+}
+.fui-region {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  /* The site gives every button 40px of height; here the row takes its share of the card instead. */
+  min-height: 0 !important;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fui-text);
+  font: inherit;
+  font-size: clamp(12px, 0.72vw, 19px);
+  text-align: left;
+  pointer-events: auto;
+  transition:
+    transform 0.12s,
+    filter 0.15s;
+  animation: fui-row-in 0.45s calc(0.6s + var(--i, 0) * 0.05s) var(--fui-ease) backwards;
+}
+.fui-region img {
+  width: 18px;
+  height: 12px;
+  object-fit: cover;
+  filter: grayscale(0.4);
+}
+.fui-region span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fui-region em {
+  color: #fff;
+  font-style: normal;
+  font-weight: 600;
+}
+.fui-region[data-state='warn'] em {
+  color: var(--fui-amber);
+}
+.fui-region[data-state='off'] em {
+  color: var(--fui-hot);
+  animation: fui-alarm 1.2s ease-in-out infinite;
+}
+/* The share of nodes, as a hairline under the whole row, flush with the card's other content. */
+.fui-region u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.fui-region u::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: var(--share);
+  background: rgba(255, 255, 255, 0.45);
+  transform-origin: left;
+  animation: fui-grow 0.8s 0.9s var(--fui-ease) backwards;
+}
+.fui-region:hover {
+  filter: brightness(1.3);
+}
+.fui-region:hover u::before {
+  background: var(--fui-red-line);
+}
+.fui-region:active {
+  transform: scale(0.97);
+}
+.fui-region:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.6);
+}
+
+/* Right rail: with nothing going on, the recent changes take the room. */
+.ops-wall[data-skin='fui'] .ops-rail-grow[data-empty] {
+  flex: none;
+}
+.ops-wall[data-skin='fui'] .ops-rail-grow[data-empty] + .ops-rail-section {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}

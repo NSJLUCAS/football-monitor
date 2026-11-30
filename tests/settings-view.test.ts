@@ -107,6 +107,18 @@ describe('settings page', () => {
     expect(localStorage.getItem('football-monitor:appearance')).toBeNull()
   })
 
+  it('lets the owner pick the ops wall theme', async () => {
+    const { wrapper, store } = await mountSettings('/settings?tab=global')
+    const select = wrapper.find('#global-ops-theme')
+    expect(select.findAll('option').map((o) => o.attributes('value'))).toEqual(['classic', 'fui'])
+    expect((select.element as HTMLSelectElement).value).toBe('classic')
+    await select.setValue('fui')
+    const save = vi.spyOn(store, 'save').mockResolvedValue(store.config)
+    await wrapper.find('.settings-dirty-bar button').trigger('click')
+    await flushPromises()
+    expect(save).toHaveBeenCalledWith({ values: { ops_theme: 'fui' }, nodes: {} })
+  })
+
   it('keeps a save bar in reach while there are unsaved changes', async () => {
     const { wrapper, store } = await mountSettings('/settings?tab=global')
     expect(wrapper.find('.settings-dirty-bar').exists()).toBe(false)

@@ -11,6 +11,20 @@ import {
 import { saveConfig } from '../src/services/api'
 
 describe('site config contract', () => {
+  it('reads and saves the ops wall theme, falling back to classic', () => {
+    expect(parseConfig({}).ops_theme).toBe('classic')
+    expect(parseConfig({ ops_theme: 'fui' }).ops_theme).toBe('fui')
+    expect(parseConfig({ ops_theme: 'neon' }).ops_theme).toBe('classic')
+    expect(parseConfig({ ops_theme: 3 }).ops_theme).toBe('classic')
+    expect(mergeConfig({ ops_theme: 'fui', other: 1 }, { values: { ops_theme: 'classic' } })).toEqual({
+      other: 1,
+    })
+    expect(mergeConfig({ other: 1 }, { values: { ops_theme: 'fui' } })).toEqual({
+      other: 1,
+      ops_theme: 'fui',
+    })
+    expect(() => mergeConfig({}, { values: { ops_theme: 'x' as never } })).toThrow(ConfigError)
+  })
   it('can restore global defaults without treating node JSON as a global field', () => {
     const raw = {
       motion: false,

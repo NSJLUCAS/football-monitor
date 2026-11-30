@@ -24,7 +24,8 @@
     "cards": "node scripts/cards.mjs && node scripts/cards-small.mjs",
     "carriers": "node scripts/carriers.mjs",
     "icons": "node scripts/icons.mjs",
-    "portraits": "node scripts/portraits.mjs"
+    "portraits": "node scripts/portraits.mjs",
+    "earth": "node scripts/earth.mjs"
   },
   "dependencies": {
     "@lucide/vue": "^1.61.0",

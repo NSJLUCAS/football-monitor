@@ -396,6 +396,23 @@ async function save() {
               </select>
               <p>访客可用顶栏按钮自己切换，只记在自己的浏览器里；你改了这里的默认值后，访客会重新跟随。</p>
             </div>
+            <div class="form-field">
+              <label for="global-ops-theme">运维模式主题</label
+              ><select
+                id="global-ops-theme"
+                :value="previewConfig.ops_theme"
+                @change="
+                  updateGlobal(
+                    'ops_theme',
+                    ($event.target as HTMLSelectElement).value as GlobalConfig['ops_theme'],
+                  )
+                "
+              >
+                <option value="classic">经典 · 线框地球</option>
+                <option value="fui">科幻 HUD · 星球与动效</option>
+              </select>
+              <p>打开运维模式（/ops）时使用的样式，只影响运维模式。</p>
+            </div>
             <div class="toggle-list">
               <div v-for="f in toggleFields" :key="f.key" class="toggle-field">
                 <label :for="`toggle-${f.key}`"

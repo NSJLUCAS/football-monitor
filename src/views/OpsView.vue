@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { TransitionGroup, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft, Maximize, Minimize, Server, WifiOff } from '@lucide/vue'
 import { useMonitorStore } from '../stores/monitor'
@@ -17,6 +17,7 @@ import {
   metricChanges,
   nodeAlerts,
   nodeCard,
+  opsSkin,
   pastLoss,
   shouldReload,
   snapshot,
@@ -33,9 +34,21 @@ import OpsCard from '../components/OpsCard.vue'
 import OpsGlobe from '../components/OpsGlobe.vue'
 import RollingNumber from '../components/RollingNumber.vue'
 import Sparkline from '../components/Sparkline.vue'
+import FuiCorners from '../components/FuiCorners.vue'
+import OpsCrosshair from '../components/OpsCrosshair.vue'
+import OpsStarfield from '../components/OpsStarfield.vue'
+import { vDecode } from '../domain/decode'
 import '../styles/ops.css'
+import '../styles/ops-fui.css'
 const store = useMonitorStore(),
   route = useRoute()
+// Which look the owner picked for the wall: the classic wireframe globe or the sci-fi HUD.
+const fui = computed(() => opsSkin(store.config) === 'fui')
+// HUD-only attributes for a framed box, so the classic wall keeps exactly its own markup.
+const hud = (n: number, accent = false) =>
+  fui.value ? { class: 'fui-frame', 'data-accent': accent || undefined, style: { '--n': n } } : {}
+const rowList = computed(() => (fui.value ? { tag: 'div', name: 'fui-row' } : {}))
+const ListTag = computed(() => (fui.value ? TransitionGroup : 'div'))
 // Where each country's nodes sit on the globe (npm run centroids).
 const places = centroids as unknown as Places
 const STOP_MS = 6000,
@@ -72,6 +85,12 @@ const alerts = computed(() => {
   return result
 })
 const counts = computed(() => statusCounts(nodes.value, alerts.value))
+// The HUD theme flashes a figure's box when it changes; flipping between two names restarts the animation.
+const flips = ref({ ok: 0, warn: 0, off: 0 })
+watch(counts, (now, before) => {
+  if (!before) return
+  for (const k of ['ok', 'warn', 'off'] as const) if (now[k] !== before[k]) flips.value[k]++
+})
 const issues = computed(() => issueList(nodes.value, alerts.value))
 const globe = computed(() => countryMarkers(nodes.value, alerts.value, places))
 const stops = computed(() => tourStops(issues.value, places))
@@ -160,7 +179,9 @@ function pickCountry(code: string) {
   const here = nodes.value.filter((n) => n.country === code)
   pick(here.length === 1 ? { kind: 'node', id: here[0]!.id } : { kind: 'country', code })
 }
+const tourFlips = ref(0)
 function toggleTour() {
+  tourFlips.value++
   touring.value = !touring.value
   picked.value = null
   // A fresh tour starts from the most severe issue.
@@ -254,8 +275,12 @@ const changes = computed(() =>
     ...events.value.map((e) => ({ key: `event-${e.n}`, at: e.at, nodeId: e.nodeId, ...e.badge })),
   ]
     .sort((a, b) => b.at - a.at)
-    .slice(0, 5),
+    // The HUD rail gives the changes the room the empty issue list leaves.
+    .slice(0, fui.value && !issues.value.length ? 10 : 5),
 )
+// The HUD theme's region card: the places with the most nodes, largest first.
+const regions = computed(() => [...globe.value.markers].sort((a, b) => b.total - a.total).slice(0, 5))
+const regionMax = computed(() => Math.max(1, ...regions.value.map((m) => m.total)))
 
 // Probes: the last hour per node, refreshed every minute like the home page cards.
 const loadProbes = () => {
@@ -322,11 +347,27 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="ops-wall"
+    :data-skin="fui ? 'fui' : 'classic'"
     :data-idle="idle || undefined"
     :data-stale="stale || undefined"
     :style="{ transform: `translate(${SHIFTS[shift]})` }"
   >
     <h1 class="sr-only">运维模式</h1>
+    <template v-if="fui">
+      <OpsStarfield />
+      <div class="fui-screen" aria-hidden="true">
+        <svg class="fui-clasp" data-edge="top" viewBox="0 0 160 18">
+          <path class="fui-clasp-line" d="M0 1.5H52L58 7.5H102L108 1.5H160" />
+          <path class="fui-clasp-mark" d="M74 4.5H86L80 12.5Z" />
+        </svg>
+        <svg class="fui-clasp" data-edge="bottom" viewBox="0 0 160 18">
+          <path class="fui-clasp-line" d="M0 16.5H52L58 10.5H102L108 16.5H160" />
+          <path class="fui-clasp-mark" d="M74 13.5H86L80 5.5Z" />
+        </svg>
+        <FuiCorners />
+      </div>
+      <OpsCrosshair :idle="idle" />
+    </template>
     <header class="ops-top">
       <RouterLink to="/" class="ops-control ops-back" aria-label="返回首页" title="返回首页"
         ><ArrowLeft :size="18"
@@ -348,11 +389,13 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
-    <div v-if="stale" class="ops-banner" role="alert">
-      数据已 <b>{{ Math.floor(staleFor / 60) }} 分 {{ pad(staleFor % 60) }} 秒</b>没有更新：{{
-        staleReason
-      }}。画面是最后收到的数据。
-    </div>
+    <Transition :name="fui ? 'fui-banner' : undefined" :css="fui">
+      <div v-if="stale" class="ops-banner" role="alert">
+        数据已 <b>{{ Math.floor(staleFor / 60) }} 分 {{ pad(staleFor % 60) }} 秒</b>没有更新：{{
+          staleReason
+        }}。画面是最后收到的数据。
+      </div>
+    </Transition>
 
     <div v-if="store.closed" class="ops-empty" role="alert">
       <WifiOff :size="40" />
@@ -365,7 +408,86 @@ onBeforeUnmount(() => {
       <h2>{{ store.loading ? '正在加载节点…' : store.error ? '暂时无法获取节点' : '还没有可显示的节点' }}</h2>
     </div>
     <div v-else class="ops-stage">
-      <section class="ops-left" aria-label="全场态势">
+      <section v-if="fui" class="ops-left fui-left" aria-label="全场态势">
+        <p class="fui-view">
+          <span>视图 :</span><b>{{ group && !groupMissing ? group : '全部节点' }}</b>
+        </p>
+        <article class="fui-card" v-bind="hud(1)">
+          <FuiCorners />
+          <header class="fui-card-head">
+            <h2 v-decode>全场节点</h2>
+            <span>共 {{ nodes.length }} 台</span>
+          </header>
+          <p class="fui-quote">
+            平均评分 <b><RollingNumber :value="average" /></b>
+          </p>
+          <dl class="ops-counts">
+            <div data-tone="ok" :data-zero="!counts.ok || undefined">
+              <dt>正常</dt>
+              <dd :data-flip="flips.ok % 2"><RollingNumber :value="counts.ok" /></dd>
+            </div>
+            <div data-tone="warn" :data-zero="!counts.warn || undefined">
+              <dt>有异常</dt>
+              <dd :data-flip="flips.warn % 2"><RollingNumber :value="counts.warn" /></dd>
+            </div>
+            <div data-tone="off" :data-zero="!counts.off || undefined">
+              <dt>离线</dt>
+              <dd :data-flip="flips.off % 2"><RollingNumber :value="counts.off" /></dd>
+            </div>
+          </dl>
+        </article>
+        <article class="fui-card ops-traffic" v-bind="hud(2)">
+          <FuiCorners />
+          <header class="fui-card-head">
+            <h2 v-decode>实时流量</h2>
+            <span>累计 ↑{{ bytes(totals.up) }} ↓{{ bytes(totals.down) }}</span>
+          </header>
+          <div class="ops-rates">
+            <span
+              ><small><i class="ops-arrow-up">↑</i> 上行</small
+              ><b
+                ><RollingNumber :value="up.value" :digits="2" /><em>{{ up.unit }}</em></b
+              ></span
+            >
+            <span
+              ><small><i class="ops-arrow-down">↓</i> 下行</small
+              ><b
+                ><RollingNumber :value="down.value" :digits="2" /><em>{{ down.unit }}</em></b
+              ></span
+            >
+          </div>
+          <div class="ops-rate-lines">
+            <Sparkline class="ops-rate-line" :values="rateDown" color="#b3182b" />
+            <Sparkline class="ops-rate-line" :values="rateUp" color="#e7e9ee" :fill="false" />
+          </div>
+        </article>
+        <article class="fui-card fui-regions" v-bind="hud(3)">
+          <FuiCorners />
+          <header class="fui-card-head">
+            <h2 v-decode>节点分布</h2>
+            <span>{{ globe.markers.length }} 个地区</span>
+          </header>
+          <TransitionGroup tag="div" name="fui-row" class="fui-region-list">
+            <button
+              v-for="(m, i) in regions"
+              :key="m.code"
+              type="button"
+              class="fui-region"
+              :style="{ '--i': i, '--share': `${(m.total / regionMax) * 100}%` }"
+              :data-state="m.off ? 'off' : m.warn ? 'warn' : 'ok'"
+              :title="`在地球上查看${countryName(m.code)}`"
+              @click="pickCountry(m.code)"
+            >
+              <img v-if="flagUrl(m.code)" :src="flagUrl(m.code)" alt="" /><span>{{
+                countryName(m.code)
+              }}</span
+              ><em>{{ m.total }}</em
+              ><u />
+            </button>
+          </TransitionGroup>
+        </article>
+      </section>
+      <section v-else class="ops-left" aria-label="全场态势">
         <p class="ops-eyebrow">LIVE STATUS</p>
         <h2 class="ops-heading">全场节点态势</h2>
         <dl class="ops-counts">
@@ -414,6 +536,8 @@ onBeforeUnmount(() => {
           :markers="globe.markers"
           :target="target"
           :stale="stale"
+          :skin="fui ? 'fui' : 'classic'"
+          :touring="touring && stops.length > 0"
           @pick="pickCountry"
           @grab="pick(shown)"
           @blank="pick(null)"
@@ -421,6 +545,7 @@ onBeforeUnmount(() => {
           <OpsCard
             v-if="card"
             :card="card"
+            :hud="fui"
             @close="pick(null)"
             @node="visit"
             @country="(code) => pick({ kind: 'country', code })"
@@ -434,18 +559,25 @@ onBeforeUnmount(() => {
       </section>
 
       <aside class="ops-right" aria-label="正在发生">
-        <header class="ops-clock">
+        <header class="ops-clock" v-bind="hud(4)">
+          <FuiCorners v-if="fui" />
           <b>{{ time }}</b><span>{{ date }}</span>
         </header>
-        <section class="ops-rail-section ops-rail-grow">
+        <section
+          class="ops-rail-section ops-rail-grow"
+          v-bind="hud(5, true)"
+          :data-empty="(fui && !issues.length) || undefined"
+        >
+          <FuiCorners v-if="fui" />
           <h2 class="ops-label">
             正在发生<b>{{ issues.length }}</b>
           </h2>
-          <div v-if="issues.length" class="ops-issues">
+          <component :is="ListTag" v-if="issues.length" class="ops-issues" v-bind="rowList">
             <button
               v-for="(it, i) in issues.slice(0, MAX_ISSUES)"
               :key="`${it.node.id}-${it.alert.kind}-${i}`"
               type="button"
+              :style="fui ? { '--i': i } : undefined"
               class="ops-row"
               :data-tone="issueText(it.alert, seconds).tone"
               :data-focus="shownNode?.id === it.node.id || undefined"
@@ -468,17 +600,22 @@ onBeforeUnmount(() => {
                 }}<em>{{ issueText(it.alert, seconds).value }}</em></span
               >
             </button>
-            <p v-if="issues.length > MAX_ISSUES" class="ops-more">另有 {{ issues.length - MAX_ISSUES }} 项</p>
-          </div>
+            <p v-if="issues.length > MAX_ISSUES" key="more" class="ops-more">
+              另有 {{ issues.length - MAX_ISSUES }} 项
+            </p>
+          </component>
           <p v-else class="ops-allok">全部 {{ nodes.length }} 台运行正常</p>
         </section>
-        <section class="ops-rail-section">
-          <h2 class="ops-label">最近变化</h2>
-          <div class="ops-changes">
+        <section class="ops-rail-section" v-bind="hud(6, true)">
+          <FuiCorners v-if="fui" />
+          <h2 v-if="fui" v-decode class="ops-label">最近变化</h2>
+          <h2 v-else class="ops-label">最近变化</h2>
+          <component :is="ListTag" class="ops-changes" v-bind="rowList">
             <button
-              v-for="c in changes"
+              v-for="(c, i) in changes"
               :key="c.key"
               type="button"
+              :style="fui ? { '--i': i } : undefined"
               class="ops-change"
               title="在地球上查看这台节点"
               @click="visit(c.nodeId)"
@@ -486,17 +623,19 @@ onBeforeUnmount(() => {
               <time>{{ stamp(c.at) }}</time><span class="ops-tag" :data-tone="c.tone">{{ c.tag }}</span
               ><span class="ops-change-text">{{ c.text }}</span>
             </button>
-            <p v-if="!changes.length" class="ops-quiet">最近 1 小时没有新的变化</p>
-          </div>
+            <p v-if="!changes.length" key="quiet" class="ops-quiet">最近 1 小时没有新的变化</p>
+          </component>
         </section>
         <button
           v-if="stops.length"
           type="button"
           class="ops-tour"
           :aria-pressed="touring"
+          :data-flip="fui ? tourFlips % 2 : undefined"
           @click="toggleTour"
         >
-          {{ touring ? '停止依次查看' : `依次查看 ${stops.length} 台` }}
+          {{ touring ? '停止依次查看' : `依次查看 ${stops.length} 台`
+          }}<i v-if="fui && touring" :key="stopIndex" class="fui-tour-bar" aria-hidden="true" />
         </button>
       </aside>
     </div>
